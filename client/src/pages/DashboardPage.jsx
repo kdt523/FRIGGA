@@ -3,6 +3,7 @@ import { ErrorMessage, Loading } from '../components/Feedback.jsx';
 import MovementTable from '../components/MovementTable.jsx';
 import StockLevel from '../components/StockLevel.jsx';
 import { useFetch } from '../hooks/useFetch.js';
+import { downloadCsv, reorderCsv } from '../utils/csv.js';
 import { formatMoney, formatNumber, pluralise } from '../utils/format.js';
 
 export default function DashboardPage() {
@@ -34,7 +35,18 @@ export default function DashboardPage() {
       </dl>
 
       <section>
-        <h2>Order next</h2>
+        <div className="page-head">
+          <h2>Order next</h2>
+          {reorder.length > 0 && (
+            <button
+              type="button"
+              className="button"
+              onClick={() => downloadCsv('order-next.csv', reorderCsv(reorder))}
+            >
+              Download CSV
+            </button>
+          )}
+        </div>
         {reorder.length === 0 ? (
           <p className="muted">Nothing to order. Every product is above its reorder level.</p>
         ) : (
