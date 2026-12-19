@@ -11,7 +11,7 @@ Small shops often keep stock in a spreadsheet. Counts drift because nobody recor
 - **Products:** add, edit and archive products, each with a SKU, category, supplier, cost, price and reorder level.
 - **Stock movements:** record sales, deliveries, write-offs and shelf counts. The form previews the new balance before you save.
 - **History:** every movement shows its change, resulting balance, time and note. Entries are never edited or deleted.
-- **Order next:** lists low and out-of-stock products, the most urgent first, with estimated days left and a suggested order based on recent sales.
+- **Order next:** lists low and out-of-stock products, the most urgent first, with estimated days left and a suggested order based on recent sales. The list can be downloaded as CSV.
 - **Search and filters:** search by name, SKU or supplier; filter by category and stock level. Filters are kept in the URL, so they survive a refresh.
 - **Accounts:** each user sees only their own data.
 - **Responsive:** works on phones as well as desktops.
@@ -132,7 +132,7 @@ Errors share one format. `fields` is included when specific inputs are at fault:
 
 ## Testing
 
-`npm test` runs 28 server tests and 15 client tests. The server tests call the API against a real temporary MongoDB, not mocks. They cover validation, sessions, access between accounts, search, simultaneous sales, recovery from a failed write, and dashboard totals. The main workflows were also checked in Chrome at desktop and phone sizes.
+`npm test` runs 28 server tests and 19 client tests. The server tests call the API against a real temporary MongoDB, not mocks. They cover validation, sessions, access between accounts, search, simultaneous sales, recovery from a failed write, and dashboard totals. The main workflows were also checked in Chrome at desktop and phone sizes.
 
 Bugs found and fixed during testing:
 
@@ -141,8 +141,13 @@ Bugs found and fixed during testing:
 
 ## Known limitations
 
-- A stock change and its ledger entry are two writes. If the second fails, the first is reversed, but a server crash between them would leave the quantity without a matching entry. MongoDB transactions would close this gap, but need a replica set, which a basic local install does not have.
-- Signing out clears the browser's cookie, but a copied token stays valid until it expires after 7 days.
+- A stock change and its ledger entry are two writes, not one transaction. If the second fails, the first is reversed, but:
+  - a server crash between them leaves the quantity without a matching entry;
+  - if another movement lands before the reversal, the quantity can end up negative, or a shelf count can be overridden.
+
+  MongoDB transactions would fix both, but need a replica set, which a basic local install does not have.
+- If a movement is saved but the response is lost, submitting it again records it twice.
+- Signing out clears the browser's cookie, but a copied token stays valid until it expires after 7 days. The same applies to a deleted user's token.
 - There is no password reset, email verification or shared access to one shop.
 - Archived products cannot be restored from the app.
 - The sign-in rate limit is kept in memory, so it resets on restart and is not shared between servers.
@@ -150,14 +155,10 @@ Bugs found and fixed during testing:
 
 ## AI development experience
 
-### Code0
-
-<!-- TODO before submitting: replace this section with what you actually did in Code0. -->
-
-_To be completed._
+[Code0](https://marketplace.visualstudio.com/items?itemName=frigga.code0) (CodeZero) was used in VS Code after the first version was working, to understand the code, review it and add a feature.
 
 | # | Activity | How Code0 helped | What I verified myself | Outcome |
 | --- | --- | --- | --- | --- |
-| 1 | | | | |
-| 2 | | | | |
-| 3 | | | | |
+| 1 | **Understanding the code:** trace a sale from `MovementForm.jsx` to MongoDB | Listed each step with file and line references, from the form through authentication and validation to the two database writes. It also pointed out two weak spots: the writes are not in a transaction, and a retry can record a sale twice. | TODO | A clear picture of the main workflow. The double-recording risk was new and is now listed under known limitations. |
+| 2 | **Security and concurrency review** of `authService.js` and `stockService.js` | Its Security Reviewer agent checked security while the main agent checked concurrency. It found no login bypass, injection or access to other users' data. It did find that reversing a failed movement can make stock negative or override a shelf count, and that a deleted user's session keeps working. | TODO | No code was changed. The findings are listed under known limitations, with transactions as the recommended fix. |
+| 3 | **New feature:** download the "Order next" list as CSV | Wrote `csv.js`, the button on the overview page and 4 tests. It also handled details that were not in the request: quoting commas, and stopping product names from running as spreadsheet formulas. | TODO | Finished and committed in two steps. Client tests went from 15 to 19. |
